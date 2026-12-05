@@ -101,7 +101,7 @@ function analyzeUrl(rawUrl) {
 // Text scam patterns: English, Roman Urdu and Urdu.
 const TEXT_PATTERNS = [
   { re: /8171|bisp|benazir|ehsaas|احساس|بینظیر|کفالت/i, weight: -8, text: 'Mentions BISP / 8171 — the most impersonated scheme in Pakistan. Real BISP never charges a fee or sends payment links.' },
-  { re: /otp|one[- ]?time password|pin code|او ٹی پی|پن کوڈ/i, weight: -20, text: 'Asks for OTP or PIN. No bank, JazzCash, Easypaisa or government body ever asks for these.' },
+  { re: /otp|one[- ]?time password|pin code|او ٹی پی|پن کوڈ/i, weight: -20, skipIfWarning: true, text: 'Asks for OTP or PIN. No bank, JazzCash, Easypaisa or government body ever asks for these.' },
   { re: /account (will be |is )?(blocked|closed|suspended|deactivated)|اکاؤنٹ (بند|بلاک)/i, weight: -12, text: '"Account blocked" threat — a pressure tactic used in bank-alert scams.' },
   { re: /(you have won|congratulations.*won|won .*prize|won .*lottery|جیت گئے|مبارک.*انعام|انعام جیت)/i, weight: -18, text: 'Claims you won a prize or lottery you never entered — the classic advance-fee scam.' },
   { re: /(pay|send|deposit).{0,40}(fee|tax|charges?|processing)|فیس (جمع|ادا)/i, weight: -18, text: 'Asks you to pay a fee/tax first to receive money or a prize. Legitimate prizes never work this way.' },
@@ -110,7 +110,9 @@ const TEXT_PATTERNS = [
   { re: /job (offer|in dubai|in canada|in uk)|visa (fee|processing)|نوکر ی|ویزا فیس/i, weight: -10, text: 'Job/visa offer mentioning fees — verify overseas jobs only with BEOE; real employers never charge applicants.' },
   { re: /loan (approved|approval)|instant loan|قرض.*منظور/i, weight: -10, text: 'Instant-loan approval message — loan scams harvest CNIC and upfront "processing" fees.' },
   { re: /(urgent|immediately|within 24 hours|act now|last chance|hurry|فوری|جلدی کریں)/i, weight: -8, text: 'Artificial urgency ("act now", "24 hours") — designed to stop you thinking before clicking.' },
-  { re: /cnic|شناختی کارڈ.*نمبر|send your cnic/i, weight: -8, text: 'Asks for CNIC details — never share CNIC photos or numbers through forwarded links.' },
+  { re: /cnic|شناختی کارڈ.*نمبر|send your cnic/i, weight: -8, skipIfWarning: true, text: 'Asks for CNIC details — never share CNIC photos or numbers through forwarded links.' },
+  { re: /(send|bhejo|transfer).{0,30}(btc|bitcoin|crypto)|bitcoin.{0,25}doubl|doubl.{0,25}(bitcoin|btc|crypto)/i, weight: -20, text: '"Send Bitcoin/crypto and get double back" — a textbook crypto-doubling scam.' },
+  { re: /(security fee|registration fee|processing fee).{0,40}(jazzcash|easypaisa|bank|jama|pay|send)|fee.{0,25}(jazzcash|easypaisa).{0,25}(karein|karen|bhejo|send)/i, weight: -18, text: 'Demands an upfront "security / registration fee" via JazzCash/Easypaisa — real employers and prizes never charge one.' },
   { re: /bit\.ly|tinyurl|t\.co\/|goo\.gl|shorturl/i, weight: -8, text: 'Contains a shortened link that hides the real destination.' },
   { re: /03\d{2}[- ]?\d{7}|\+92[- ]?3\d{2}[- ]?\d{7}/, weight: -6, text: 'Contains a Pakistani mobile number — official bodies contact you from short codes (like 8171), not personal numbers.' },
   { re: /[A-Z]{12,}/, weight: -4, text: 'Heavy ALL-CAPS shouting — a common urgency/manipulation marker in viral scam forwards.' },
@@ -148,9 +150,19 @@ export function verifyContent(rawInput, options = {}) {
   }
 
   // 2. Text pattern analysis
+  // Warning / advisory messages ("bank NEVER asks for OTP", "OTP mat dein")
+  // describe a scam — they are not the scam itself. Do not penalise them
+  // for merely mentioning OTP/PIN/CNIC, and treat a matching official fact
+  // as confirmation of the warning instead of a risk signal.
+  const isWarning = /never (ask|share|send)|do not (share|send|give)|beware|scam (hai|alert)|fraud|خبردار|کبھی.*نہیں|kabhi.{0,25}nahi|nahi (maangta|maangte|poochta|mangta)|مت (دیں|دینا|دو)|نہ (دیں|بتائیں)|احتیاط/i.test(input)
+  if (isWarning) {
+    evidence.push({ text: 'This reads like a safety warning telling people NOT to share OTP/PIN — not a message asking for them.', weight: 15 })
+    score += 15
+  }
   let matchedPatterns = 0
   for (const p of TEXT_PATTERNS) {
     if (p.re.test(input)) {
+      if (isWarning && p.skipIfWarning) continue
       evidence.push({ text: p.text, weight: p.weight })
       score += p.weight
       matchedPatterns++
@@ -167,10 +179,13 @@ export function verifyContent(rawInput, options = {}) {
   }
 
   // 3. Known-facts matching (with clickable sources)
+  // A fact match on a scam message adds official context (small penalty);
+  // on a warning message it CONFIRMS the warning (bonus).
   const facts = matchKnownFacts(input)
   for (const f of facts) {
-    evidence.push({ text: f.fact, weight: -5, source: { name: f.source, url: f.url } })
-    score -= 5
+    const w = isWarning ? 10 : -5
+    evidence.push({ text: f.fact, weight: w, source: { name: f.source, url: f.url } })
+    score += w
     if (!sources.some((s) => s.url === f.url)) sources.push({ name: f.source, url: f.url })
   }
 

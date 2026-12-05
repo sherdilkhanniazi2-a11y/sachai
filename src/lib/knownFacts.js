@@ -68,7 +68,7 @@ export const KNOWN_FACTS = [
   },
   {
     id: 'job-fee',
-    keywords: ['job offer', 'visa fee', 'processing fee', 'job in dubai', 'job in canada', 'نوکر ی', 'ویزا فیس'],
+    keywords: ['job offer', 'visa fee', 'processing fee', 'security fee', 'registration fee', 'job in dubai', 'job in canada', 'نوکر ی', 'ویزا فیس'],
     fact: 'Legitimate employers never ask job seekers to pay a "processing fee" before an offer. Verify overseas jobs with the Bureau of Emigration (BEOE).',
     source: 'Bureau of Emigration & Overseas Employment',
     url: 'https://www.beoe.gov.pk'
