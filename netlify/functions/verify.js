@@ -43,9 +43,9 @@ async function fetchUrlInfo(rawUrl) {
   }
 }
 
-async function callGemini(text, model, key) {
+async function callGemini(text, version, model, key) {
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+    `https://generativelanguage.googleapis.com/${version}/models/${model}:generateContent?key=${key}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -83,28 +83,37 @@ async function listModels(key) {
   }
 }
 
-// Returns { verdict, status, models? }. Status is safe to expose (never includes the key):
+// Returns { verdict, status, attempts?, models? }. Status is safe to expose (never includes the key):
 // 'ok' | 'no-key' | 'http-XXX' | 'no-json' | 'bad-json' | 'fetch-error'
 async function geminiVerdict(text) {
   const key = process.env.GEMINI_API_KEY
   if (!key) return { verdict: null, status: 'no-key' }
-  const models = ['gemini-2.0-flash', 'gemini-2.5-flash']
-  for (const model of models) {
+  // Same key lists models fine, but generateContent 404s on some (version, model)
+  // pairs — try the known-good combos in order and record each attempt.
+  const combos = [
+    ['v1beta', 'gemini-2.5-flash'],
+    ['v1beta', 'gemini-flash-latest'],
+    ['v1', 'gemini-2.5-flash'],
+    ['v1beta', 'gemini-3-flash-preview']
+  ]
+  const attempts = []
+  for (const [version, model] of combos) {
     try {
-      const r = await callGemini(text, model, key)
-      if (r.ok) return { verdict: r.verdict, status: 'ok' }
-      console.error('SachAI Gemini', model, r.status)
-      if (r.status !== 'http-404') return { verdict: null, status: r.status }
-      // 404 = model name not available on this project; try the next model.
+      const r = await callGemini(text, version, model, key)
+      attempts.push({ version, model, status: r.ok ? 'ok' : r.status })
+      if (r.ok) return { verdict: r.verdict, status: 'ok', attempts }
+      console.error('SachAI Gemini', version, model, r.status)
+      if (r.status !== 'http-404') return { verdict: null, status: r.status, attempts }
     } catch (e) {
       console.error('SachAI Gemini fetch error', String(e && e.message ? e.message : e).slice(0, 120))
-      return { verdict: null, status: 'fetch-error' }
+      attempts.push({ version, model, status: 'fetch-error' })
+      return { verdict: null, status: 'fetch-error', attempts }
     }
   }
-  // Both model names 404'd — ask the API which models this key/project can use.
+  // All combos 404'd — ask the API which models this key/project can use.
   const listed = await listModels(key)
   console.error('SachAI Gemini models list:', listed.status, listed.models.slice(0, 10))
-  return { verdict: null, status: 'http-404', models: listed.models, modelsStatus: listed.status }
+  return { verdict: null, status: 'http-404', attempts, models: listed.models, modelsStatus: listed.status }
 }
 
 async function tavilySearch(text) {
@@ -153,5 +162,6 @@ export async function handler(event) {
   const result = verifyContent(input, { urlFetch, llm, webSources })
   result.ai = { gemini: g.status, tavily: webSources.length > 0 ? 'ok' : (process.env.TAVILY_API_KEY ? 'no-results' : 'no-key') }
   if (g.models) { result.ai.models = g.models.slice(0, 15); result.ai.modelsStatus = g.modelsStatus }
+  if (g.attempts) result.ai.attempts = g.attempts
   return { statusCode: 200, headers, body: JSON.stringify(result) }
 }
