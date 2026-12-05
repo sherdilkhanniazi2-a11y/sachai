@@ -3,11 +3,14 @@
 @tailwind utilities;
 
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", "Noto Nastaliq Urdu", "Noto Naskh Arabic", Roboto, sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background-color: #ffffff;
+  color: #1e293b;
 }
 
-[dir="rtl"] body {
-  font-family: "Noto Nastaliq Urdu", "Noto Naskh Arabic", system-ui, sans-serif;
+::selection {
+  background-color: #c9a227;
+  color: #0b3d2e;
 }
 
 .line-clamp-2 {
@@ -15,4 +18,8 @@ body {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+html {
+  scroll-behavior: smooth;
 }

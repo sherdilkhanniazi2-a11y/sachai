@@ -128,11 +128,12 @@ export function getRevenue() {
 
 // --- trending scam alerts (admin-published, shown on homepage) ---
 export const DEFAULT_ALERTS = [
-  { id: 'a1', title: 'Fake BISP 8171 payment messages', body: 'Fraudsters send SMS claiming your BISP payment of Rs. 13,500 is ready and ask you to click a link or pay a fee. Real BISP never sends payment links and never charges a fee. Check only on 8171 or bisp.gov.pk.', severity: 'high', date: '2026-12-05' },
-  { id: 'a2', title: 'Fake bank / JazzCash "account blocked" alerts', body: 'Messages claiming your bank or JazzCash account will be blocked unless you verify via a link. Banks never ask for OTP or PIN. Delete the message and call your bank\'s official helpline.', severity: 'high', date: '2026-12-04' },
-  { id: 'a3', title: 'Fake lottery & prize links', body: '"Congratulations, you won Rs. 500,000!" links ask for a "delivery tax" first. No real prize ever asks the winner to pay. Report to FIA Cybercrime.', severity: 'medium', date: '2026-12-03' },
-  { id: 'a4', title: 'Fake Pakistan Army recruitment forms', body: 'WhatsApp forms promising Army selection for a fee are fake. Recruitment is only at joinpakarmy.gov.pk and official selection centres.', severity: 'medium', date: '2026-12-02' },
-  { id: 'a5', title: 'Fake electricity bill discount links', body: 'Links offering 50% off your LESCO / K-Electric bill steal your payment details. Pay only through official apps or banks.', severity: 'medium', date: '2026-12-01' }
+  { id: 'a1', title: 'BISP 8171 Fake SMS', body: 'BISP ke naam par fake SMS: "Rs 13,500 mil gaye, link par click karo" — asli BISP kabhi link nahi bhejta aur fee nahi mangta. Sirf 8171 ya bisp.gov.pk se check karo.', severity: 'high', date: '2026-12-05' },
+  { id: 'a2', title: 'Bank / JazzCash OTP Call', body: '"Aap ka account block ho raha hai, OTP batao" — Bank kabhi OTP ya PIN nahi mangta. Aisi call ko foran band karo aur official helpline par call karo.', severity: 'high', date: '2026-12-05' },
+  { id: 'a3', title: 'Job Fee Scam', body: '"Job pakki! Pehle Rs 2,000 fee jama karo" — Asli job kabhi pehle fee nahi mangti. Fee mangne wali job 100% scam hai.', severity: 'high', date: '2026-12-04' },
+  { id: 'a4', title: 'Lottery / Prize Scam', body: '"Mubarak! Aap ne Rs 500,000 jeet liye, pehle delivery tax bhejo" — Asli inaam kabhi pehle paisay nahi mangta. FIA Cybercrime ko report karo.', severity: 'medium', date: '2026-12-04' },
+  { id: 'a5', title: 'Crypto Doubling Scam', body: '"Bitcoin double kar do, paisay 2x wapas milenge" — Ye 100% scam hai. Bheje gaye paisay kabhi wapas nahi aate.', severity: 'medium', date: '2026-12-03' },
+  { id: 'a6', title: 'Fake Online Shopping', body: 'Online shopping par advance payment se pehle seller ko check karo — fake pages paisay le kar ghayab ho jate hain. Cash on Delivery ko prefer karo.', severity: 'medium', date: '2026-12-03' }
 ]
 export function getAlerts() {
   const stored = read(K.alerts, null)

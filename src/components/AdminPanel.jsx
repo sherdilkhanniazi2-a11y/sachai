@@ -14,11 +14,9 @@ export default function AdminPanel({ lang }) {
 
   if (!authed) {
     return (
-      <div className="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 shadow p-6">
-        <h2 className="text-xl font-bold text-slate-800">{t(lang, 'adminTitle')}</h2>
-        <p className="mt-2 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-          Demo passcode: <strong>admin123</strong> — change ADMIN_PASSCODE in the environment for production.
-        </p>
+      <div className="max-w-md mx-auto bg-white rounded-3xl border-2 border-gold/40 shadow-xl p-6">
+        <h2 className="text-xl font-extrabold text-forest">{t(lang, 'adminTitle')}</h2>
+        <p className="mt-2 text-sm text-slate-600">{t(lang, 'adminLoginNote')}</p>
         <form className="mt-4 space-y-3" onSubmit={(e) => {
           e.preventDefault()
           const r = adminLogin(pass)
@@ -26,9 +24,9 @@ export default function AdminPanel({ lang }) {
           else setErr(r.error)
         }}>
           <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder={t(lang, 'adminPasscode')}
-            className="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            className="w-full border-2 border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-forest/30 focus:border-forest" />
           {err && <p className="text-sm text-red-600">{err}</p>}
-          <button className="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold py-3 rounded-xl">Enter admin panel</button>
+          <button className="w-full bg-forest hover:bg-forest-light text-white font-bold py-3 rounded-xl">Admin Panel Kholo</button>
         </form>
       </div>
     )
@@ -61,9 +59,9 @@ export default function AdminPanel({ lang }) {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h2 className="text-xl font-bold text-slate-800">{t(lang, 'adminTitle')}</h2>
-        <button onClick={() => { adminLogout(); setAuthed(false) }} className="text-sm text-slate-600 underline">Log out of admin</button>
+        <button onClick={() => { adminLogout(); setAuthed(false) }} className="text-sm text-slate-600 underline">Admin se Log Out karo</button>
       </div>
-      <p className="text-sm text-slate-500">Figures below are from on-device storage (demo). Connect Supabase + Stripe webhooks for real multi-device admin data.</p>
+      <p className="text-sm text-slate-500">Ye figures is device ki storage se hain.</p>
 
       <div className="grid sm:grid-cols-3 gap-4">
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
@@ -81,9 +79,9 @@ export default function AdminPanel({ lang }) {
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-        <h3 className="font-semibold text-slate-800">Manual payments (JazzCash / EasyPaisa)</h3>
+        <h3 className="font-semibold text-slate-800">Manual Payments (JazzCash)</h3>
         {payments.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">No payment submissions yet.</p>
+          <p className="mt-2 text-sm text-slate-500">Abhi koi payment nahi aayi.</p>
         ) : (
           <ul className="mt-3 space-y-3">
             {payments.map((p) => (
@@ -92,7 +90,7 @@ export default function AdminPanel({ lang }) {
                 <div className="flex-1 min-w-48 text-sm text-slate-700">
                   <p><strong>{p.plan}</strong> via {p.method} — {p.senderNumber} {p.txnId ? `· Txn ${p.txnId}` : ''}</p>
                   <p className="text-xs text-slate-500">{new Date(p.createdAt).toLocaleString()} · Status: <strong>{p.status}</strong></p>
-                  {p.status === 'approved' && <p className="text-xs text-green-700">Plan activated for this device.</p>}
+                  {p.status === 'approved' && <p className="text-xs text-green-700">Plan is device par active ho gaya.</p>}
                 </div>
                 {p.status === 'pending' && (
                   <div className="flex gap-2">
@@ -107,26 +105,26 @@ export default function AdminPanel({ lang }) {
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
-        <h3 className="font-semibold text-slate-800">Publish a trending scam alert</h3>
+        <h3 className="font-semibold text-slate-800">Naya Scam Alert Publish Karo</h3>
         <form onSubmit={publishAlert} className="mt-3 space-y-3">
           <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder={t(lang, 'alertTitle')}
-            className="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            className="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-forest" />
           <textarea value={newBody} onChange={(e) => setNewBody(e.target.value)} rows={3} placeholder={t(lang, 'alertBody')}
-            className="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            className="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-forest" />
           <div className="flex gap-3 items-center">
             <select value={newSeverity} onChange={(e) => setNewSeverity(e.target.value)} className="border border-slate-300 rounded-xl px-3 py-2.5">
-              <option value="high">High risk</option>
-              <option value="medium">Medium risk</option>
+              <option value="high">High Risk</option>
+              <option value="medium">Medium Risk</option>
               <option value="low">Info</option>
             </select>
-            <button className="bg-teal-600 hover:bg-teal-700 text-white font-semibold px-5 py-2.5 rounded-xl">{t(lang, 'publishAlert')}</button>
+            <button className="bg-forest hover:bg-forest-light text-white font-semibold px-5 py-2.5 rounded-xl">{t(lang, 'publishAlert')}</button>
           </div>
         </form>
         <ul className="mt-4 space-y-2">
           {alerts.map((a) => (
             <li key={a.id} className="flex justify-between gap-3 text-sm text-slate-700 border-b border-slate-100 pb-2">
               <span><strong>{a.title}</strong> <span className="text-slate-400">({a.date})</span></span>
-              <button onClick={() => removeAlert(a.id)} className="text-red-600 underline shrink-0">Delete</button>
+              <button onClick={() => removeAlert(a.id)} className="text-red-600 underline shrink-0">Delete Karo</button>
             </li>
           ))}
         </ul>

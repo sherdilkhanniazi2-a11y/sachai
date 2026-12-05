@@ -10,7 +10,7 @@ const EXAMPLES = [
   'Congratulations! You have won a Toyota Corolla in the Jazz lottery. Pay Rs 5,000 delivery tax to receive your prize.'
 ]
 
-export default function Checker({ lang, onChecked }) {
+export default function Checker({ lang }) {
   const [input, setInput] = useState('')
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -19,7 +19,7 @@ export default function Checker({ lang, onChecked }) {
 
   async function runCheck(text) {
     const clean = (text || '').trim()
-    if (!clean) { setError('Please paste a message, link or text to check.'); return }
+    if (!clean) { setError('Pehle message, link ya text paste karo.'); return }
     const credit = consumeCredit()
     if (!credit.ok) { setError(t(lang, 'dailyLimit')); return }
     setError('')
@@ -36,7 +36,6 @@ export default function Checker({ lang, onChecked }) {
         const data = await res.json()
         setResult(data)
         addHistory(data)
-        onChecked && onChecked(data.method)
         return
       }
       throw new Error('server unavailable')
@@ -46,7 +45,6 @@ export default function Checker({ lang, onChecked }) {
       data.method = data.method + ' (local)'
       setResult(data)
       addHistory(data)
-      onChecked && onChecked(data.method)
     } finally {
       setLoading(false)
     }
@@ -66,11 +64,11 @@ export default function Checker({ lang, onChecked }) {
         setInput(data.text.trim())
         runCheck(data.text.trim())
       } else {
-        setError('Could not read any text from this image. Try a clearer screenshot.')
+        setError('Photo se koi text nahi parha gaya. Saaf screenshot try karo.')
       }
     } catch {
       setOcrStatus('')
-      setError('OCR failed in this browser. Please paste the text instead.')
+      setError('Photo parhna fail ho gaya. Text paste kar ke check karo.')
     }
   }
 
@@ -78,39 +76,43 @@ export default function Checker({ lang, onChecked }) {
 
   return (
     <div className="w-full">
-      <div className="bg-white rounded-2xl shadow-lg border border-slate-200 p-4 sm:p-6">
+      <div className="bg-white rounded-3xl shadow-xl border-2 border-forest/10 p-4 sm:p-6">
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
           rows={5}
           maxLength={5000}
           placeholder={t(lang, 'checkPlaceholder')}
-          className="w-full rounded-xl border border-slate-300 p-3 text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-y"
+          className="w-full rounded-2xl border-2 border-slate-200 focus:border-forest p-4 text-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-forest/30 resize-y"
         />
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex flex-col gap-3">
           <button
             onClick={() => runCheck(input)}
             disabled={loading}
-            className="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-semibold px-6 py-3 rounded-xl"
+            className="w-full bg-forest hover:bg-forest-light disabled:opacity-50 text-white font-extrabold text-xl px-6 py-4 rounded-2xl shadow-lg"
           >
-            {loading ? t(lang, 'checking') : t(lang, 'checkBtn')}
+            {loading ? t(lang, 'checking') : '✓ ' + t(lang, 'checkBtn')}
           </button>
-          <label className="cursor-pointer bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-4 py-3 rounded-xl text-sm">
-            {t(lang, 'uploadShot')}
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => handleOcr(e.target.files[0])} />
-          </label>
-          <span className="text-xs text-slate-500 ms-auto">
-            {credits.limit === Infinity ? t(lang, 'unlimited') : `${credits.limit - credits.used} / ${credits.limit} ${t(lang, 'creditsLeft')}`}
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="cursor-pointer bg-gold-soft hover:bg-gold/20 text-forest font-bold px-4 py-3 rounded-xl text-sm border border-gold/40">
+              📷 {t(lang, 'uploadShot')}
+              <input type="file" accept="image/*" className="hidden" onChange={(e) => handleOcr(e.target.files[0])} />
+            </label>
+            <span className="text-sm text-slate-500 ms-auto font-medium">
+              {credits.limit === Infinity
+                ? t(lang, 'unlimited')
+                : `${t(lang, 'checksLeft')}: ${credits.limit - credits.used} / ${credits.limit}`}
+            </span>
+          </div>
         </div>
-        {ocrStatus && <p className="mt-2 text-sm text-teal-700">{ocrStatus}</p>}
-        {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
-        <div className="mt-4 text-sm text-slate-600">
-          <span className="font-medium">{t(lang, 'tryExample')}</span>
+        {ocrStatus && <p className="mt-3 text-sm text-forest font-medium">{ocrStatus}</p>}
+        {error && <p className="mt-3 text-sm text-red-600 font-medium">{error}</p>}
+        <div className="mt-5">
+          <span className="font-bold text-slate-700">{t(lang, 'tryExample')}</span>
           <div className="mt-2 flex flex-col gap-2">
             {EXAMPLES.map((ex, i) => (
               <button key={i} onClick={() => { setInput(ex); runCheck(ex) }}
-                className="text-start bg-slate-50 hover:bg-teal-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-600 line-clamp-2">
+                className="text-start bg-forest-soft hover:bg-gold-soft border border-forest/10 rounded-xl px-3 py-2.5 text-xs text-slate-600 line-clamp-2">
                 {ex}
               </button>
             ))}
