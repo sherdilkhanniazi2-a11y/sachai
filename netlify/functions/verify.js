@@ -43,7 +43,35 @@ async function fetchUrlInfo(rawUrl) {
   }
 }
 
-async function callGemini(text, version, model, key) {
+function parseGeminiJson(raw) {
+  // Gemini sometimes wraps JSON in fences or adds text around it.
+  // Strip fences, then parse the first balanced {...} block; fall back to
+  // regex extraction of the two fields so one stray character never kills
+  // the whole LLM verdict.
+  const clean = String(raw || '').replace(/```json/gi, '').replace(/```/g, '').trim()
+  const start = clean.indexOf('{')
+  if (start >= 0) {
+    let depth = 0
+    for (let i = start; i < clean.length; i++) {
+      if (clean[i] === '{') depth++
+      else if (clean[i] === '}') {
+        depth--
+        if (depth === 0) {
+          try { return JSON.parse(clean.slice(start, i + 1)) } catch { break }
+        }
+      }
+    }
+  }
+  const delta = clean.match(/"scoreDelta"\s*:\s*(-?\d+)/)
+  const summary = clean.match(/"summary"\s*:\s*"((?:[^"\\]|\\.)*)"/)
+  if (delta || summary) {
+    return {
+      scoreDelta: delta ? Number(delta[1]) : 0,
+      summary: summary ? summary[1].replace(/\\"/g, '"') : ''
+    }
+  }
+  return null
+}
   const res = await fetch(
     `https://generativelanguage.googleapis.com/${version}/models/${model}:generateContent?key=${key}`,
     {
@@ -65,12 +93,9 @@ async function callGemini(text, version, model, key) {
   }
   const data = await res.json()
   const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || ''
-  const json = raw.match(/\{[\s\S]*\}/)
-  if (!json) return { ok: false, status: 'no-json' }
-  try {
-    const parsed = JSON.parse(json[0])
-    return { ok: true, status: 'ok', verdict: { scoreDelta: Math.max(-40, Math.min(40, Number(parsed.scoreDelta) || 0)), summary: String(parsed.summary || '').slice(0, 300) } }
-  } catch { return { ok: false, status: 'bad-json' } }
+  const parsed = parseGeminiJson(raw)
+  if (!parsed) return { ok: false, status: 'no-json' }
+  return { ok: true, status: 'ok', verdict: { scoreDelta: Math.max(-40, Math.min(40, Number(parsed.scoreDelta) || 0)), summary: String(parsed.summary || '').slice(0, 300) } }
 }
 
 async function listModels(key) {
