@@ -68,7 +68,22 @@ async function callGemini(text, model, key) {
   } catch { return { ok: false, status: 'bad-json' } }
 }
 
-// Returns { verdict, status }. Status is safe to expose (never includes the key):
+async function listModels(key) {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?pageSize=50&key=${key}`,
+      { signal: AbortSignal.timeout(15000) }
+    )
+    if (!res.ok) return { status: 'http-' + res.status, models: [] }
+    const data = await res.json()
+    const models = (data.models || []).map((m) => String(m.name || '').replace(/^models\//, '')).filter(Boolean)
+    return { status: 'ok', models }
+  } catch (e) {
+    return { status: 'fetch-error', models: [] }
+  }
+}
+
+// Returns { verdict, status, models? }. Status is safe to expose (never includes the key):
 // 'ok' | 'no-key' | 'http-XXX' | 'no-json' | 'bad-json' | 'fetch-error'
 async function geminiVerdict(text) {
   const key = process.env.GEMINI_API_KEY
@@ -86,7 +101,10 @@ async function geminiVerdict(text) {
       return { verdict: null, status: 'fetch-error' }
     }
   }
-  return { verdict: null, status: 'http-404' }
+  // Both model names 404'd — ask the API which models this key/project can use.
+  const listed = await listModels(key)
+  console.error('SachAI Gemini models list:', listed.status, listed.models.slice(0, 10))
+  return { verdict: null, status: 'http-404', models: listed.models, modelsStatus: listed.status }
 }
 
 async function tavilySearch(text) {
@@ -134,5 +152,6 @@ export async function handler(event) {
 
   const result = verifyContent(input, { urlFetch, llm, webSources })
   result.ai = { gemini: g.status, tavily: webSources.length > 0 ? 'ok' : (process.env.TAVILY_API_KEY ? 'no-results' : 'no-key') }
+  if (g.models) { result.ai.models = g.models.slice(0, 15); result.ai.modelsStatus = g.modelsStatus }
   return { statusCode: 200, headers, body: JSON.stringify(result) }
 }
