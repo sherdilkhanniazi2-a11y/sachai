@@ -242,7 +242,7 @@ export function verifyContent(rawInput, options = {}) {
   else verdict = 'UNVERIFIED'
 
   const method = options.llm
-    ? (options.webSources ? 'Gemini + Web search' : 'Gemini LLM + Heuristic')
+    ? (options.webSources && options.webSources.length > 0 ? 'Gemini + Web search' : 'Gemini LLM + Heuristic')
     : 'Heuristic + URL scan'
 
   return {
