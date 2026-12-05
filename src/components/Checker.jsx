@@ -36,7 +36,7 @@ export default function Checker({ lang, onChecked }) {
         const data = await res.json()
         setResult(data)
         addHistory(data)
-        onChecked && onChecked()
+        onChecked && onChecked(data.method)
         return
       }
       throw new Error('server unavailable')
@@ -46,7 +46,7 @@ export default function Checker({ lang, onChecked }) {
       data.method = data.method + ' (local)'
       setResult(data)
       addHistory(data)
-      onChecked && onChecked()
+      onChecked && onChecked(data.method)
     } finally {
       setLoading(false)
     }

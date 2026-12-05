@@ -43,31 +43,50 @@ async function fetchUrlInfo(rawUrl) {
   }
 }
 
+async function callGemini(text, model, key) {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text:
+          `You are a fact-checker for Pakistan. Analyse this claim/message and reply ONLY as JSON: {"scoreDelta": number from -40 to +40, "summary": "one sentence in English"}. Negative = likely fake/scam, positive = likely true. Claim: """${text.slice(0, 2000)}"""` }] }],
+        generationConfig: { temperature: 0.2 }
+      }),
+      signal: AbortSignal.timeout(15000)
+    }
+  )
+  if (!res.ok) return { ok: false, status: 'http-' + res.status }
+  const data = await res.json()
+  const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || ''
+  const json = raw.match(/\{[\s\S]*\}/)
+  if (!json) return { ok: false, status: 'no-json' }
+  try {
+    const parsed = JSON.parse(json[0])
+    return { ok: true, status: 'ok', verdict: { scoreDelta: Math.max(-40, Math.min(40, Number(parsed.scoreDelta) || 0)), summary: String(parsed.summary || '').slice(0, 300) } }
+  } catch { return { ok: false, status: 'bad-json' } }
+}
+
+// Returns { verdict, status }. Status is safe to expose (never includes the key):
+// 'ok' | 'no-key' | 'http-XXX' | 'no-json' | 'bad-json' | 'fetch-error'
 async function geminiVerdict(text) {
   const key = process.env.GEMINI_API_KEY
-  if (!key) return null
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text:
-            `You are a fact-checker for Pakistan. Analyse this claim/message and reply ONLY as JSON: {"scoreDelta": number from -40 to +40, "summary": "one sentence in English"}. Negative = likely fake/scam, positive = likely true. Claim: """${text.slice(0, 2000)}"""` }] }],
-          generationConfig: { temperature: 0.2 }
-        }),
-        signal: AbortSignal.timeout(15000)
-      }
-    )
-    if (!res.ok) return null
-    const data = await res.json()
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || ''
-    const json = raw.match(/\{[\s\S]*\}/)
-    if (!json) return null
-    const parsed = JSON.parse(json[0])
-    return { scoreDelta: Math.max(-40, Math.min(40, Number(parsed.scoreDelta) || 0)), summary: String(parsed.summary || '').slice(0, 300) }
-  } catch { return null }
+  if (!key) return { verdict: null, status: 'no-key' }
+  const models = ['gemini-2.0-flash', 'gemini-2.5-flash']
+  for (const model of models) {
+    try {
+      const r = await callGemini(text, model, key)
+      if (r.ok) return { verdict: r.verdict, status: 'ok' }
+      console.error('SachAI Gemini', model, r.status)
+      if (r.status !== 'http-404') return { verdict: null, status: r.status }
+      // 404 = model name not available on this project; try the next model.
+    } catch (e) {
+      console.error('SachAI Gemini fetch error', String(e && e.message ? e.message : e).slice(0, 120))
+      return { verdict: null, status: 'fetch-error' }
+    }
+  }
+  return { verdict: null, status: 'http-404' }
 }
 
 async function tavilySearch(text) {
@@ -110,8 +129,10 @@ export async function handler(event) {
   if (urls.length > 0) urlFetch = await fetchUrlInfo(urls[0])
 
   // Optional LLM + live search enrichment
-  const [llm, webSources] = await Promise.all([geminiVerdict(input), tavilySearch(input)])
+  const [g, webSources] = await Promise.all([geminiVerdict(input), tavilySearch(input)])
+  const llm = g.verdict
 
   const result = verifyContent(input, { urlFetch, llm, webSources })
+  result.ai = { gemini: g.status, tavily: webSources.length > 0 ? 'ok' : (process.env.TAVILY_API_KEY ? 'no-results' : 'no-key') }
   return { statusCode: 200, headers, body: JSON.stringify(result) }
 }

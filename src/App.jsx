@@ -25,6 +25,7 @@ export default function App() {
   const [user, setUser] = useState(getCurrentUser())
   const [authOpen, setAuthOpen] = useState(null)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [lastMethod, setLastMethod] = useState('')
   const status = integrationStatus()
   const sub = getSubscription()
 
@@ -73,7 +74,7 @@ export default function App() {
         </div>
         <div className="bg-teal-50 border-t border-teal-100">
           <div className="max-w-6xl mx-auto px-4 py-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-teal-800">
-            <span>{t(lang, 'heuristicNote')}</span>
+            <span>{lastMethod.includes('Gemini') ? t(lang, 'geminiNote') : t(lang, 'heuristicNote')}</span>
             <span>{status.supabase ? t(lang, 'supabaseOn') : t(lang, 'supabaseOff')}</span>
             <span>Plan: <strong className="capitalize">{sub.plan}</strong></span>
           </div>
@@ -89,7 +90,7 @@ export default function App() {
               <p className="mt-4 text-slate-600 text-lg">{t(lang, 'heroSub')}</p>
             </section>
             <section className="mt-8 max-w-3xl mx-auto">
-              <Checker lang={lang} onChecked={() => setRefreshKey((k) => k + 1)} />
+              <Checker lang={lang} onChecked={(method) => { if (method) setLastMethod(method); setRefreshKey((k) => k + 1) }} />
             </section>
             <section className="mt-16">
               <h2 className="text-2xl font-bold text-slate-900 text-center">{t(lang, 'howTitle')}</h2>
