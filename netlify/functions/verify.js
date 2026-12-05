@@ -54,7 +54,7 @@ async function callGemini(text, version, model, key) {
           `You are a fact-checker for Pakistan. Analyse this claim/message and reply ONLY as JSON: {"scoreDelta": number from -40 to +40, "summary": "one sentence in English"}. Negative = likely fake/scam, positive = likely true. Claim: """${text.slice(0, 2000)}"""` }] }],
         generationConfig: { temperature: 0.2 }
       }),
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(8000)
     }
   )
   if (!res.ok) return { ok: false, status: 'http-' + res.status }
@@ -92,7 +92,6 @@ async function geminiVerdict(text) {
   // pairs — try the known-good combos in order and record each attempt.
   const combos = [
     ['v1beta', 'gemini-2.5-flash'],
-    ['v1beta', 'gemini-flash-latest'],
     ['v1', 'gemini-2.5-flash'],
     ['v1beta', 'gemini-3-flash-preview']
   ]
@@ -107,7 +106,7 @@ async function geminiVerdict(text) {
     } catch (e) {
       console.error('SachAI Gemini fetch error', String(e && e.message ? e.message : e).slice(0, 120))
       attempts.push({ version, model, status: 'fetch-error' })
-      return { verdict: null, status: 'fetch-error', attempts }
+      // Do not stop: a timeout on one combo must not block the next.
     }
   }
   // All combos 404'd — ask the API which models this key/project can use.
