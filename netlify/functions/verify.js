@@ -72,6 +72,8 @@ function parseGeminiJson(raw) {
   }
   return null
 }
+
+async function callGemini(text, version, model, key) {
   const res = await fetch(
     `https://generativelanguage.googleapis.com/${version}/models/${model}:generateContent?key=${key}`,
     {
