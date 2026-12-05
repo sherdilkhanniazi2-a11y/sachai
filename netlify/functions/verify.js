@@ -95,10 +95,13 @@ async function geminiVerdict(text) {
   if (!key) return { verdict: null, status: 'no-key' }
   // Same key lists models fine, but generateContent 404s on some (version, model)
   // pairs — try the known-good combos in order and record each attempt.
+  // Dec 2026: Google retired gemini-2.5-flash for new users — its error says
+  // to use gemini-3.5-flash-lite. Try the current models first.
   const combos = [
-    ['v1beta', 'gemini-2.5-flash'],
-    ['v1', 'gemini-2.5-flash'],
-    ['v1beta', 'gemini-3-flash-preview']
+    ['v1beta', 'gemini-3.5-flash-lite'],
+    ['v1', 'gemini-3.5-flash-lite'],
+    ['v1beta', 'gemini-3-flash-preview'],
+    ['v1beta', 'gemini-flash-latest']
   ]
   const attempts = []
   let lastError = ''
