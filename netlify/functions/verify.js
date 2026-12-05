@@ -57,7 +57,12 @@ async function callGemini(text, version, model, key) {
       signal: AbortSignal.timeout(8000)
     }
   )
-  if (!res.ok) return { ok: false, status: 'http-' + res.status }
+  if (!res.ok) {
+    // Capture Google's own error text (safe: it never contains the key).
+    let errText = ''
+    try { errText = (await res.text()).slice(0, 300) } catch { /* ignore */ }
+    return { ok: false, status: 'http-' + res.status, error: errText }
+  }
   const data = await res.json()
   const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || ''
   const json = raw.match(/\{[\s\S]*\}/)
@@ -96,13 +101,15 @@ async function geminiVerdict(text) {
     ['v1beta', 'gemini-3-flash-preview']
   ]
   const attempts = []
+  let lastError = ''
   for (const [version, model] of combos) {
     try {
       const r = await callGemini(text, version, model, key)
       attempts.push({ version, model, status: r.ok ? 'ok' : r.status })
       if (r.ok) return { verdict: r.verdict, status: 'ok', attempts }
-      console.error('SachAI Gemini', version, model, r.status)
-      if (r.status !== 'http-404') return { verdict: null, status: r.status, attempts }
+      console.error('SachAI Gemini', version, model, r.status, r.error || '')
+      lastError = r.error || ''
+      if (r.status !== 'http-404') return { verdict: null, status: r.status, attempts, error: lastError }
     } catch (e) {
       console.error('SachAI Gemini fetch error', String(e && e.message ? e.message : e).slice(0, 120))
       attempts.push({ version, model, status: 'fetch-error' })
@@ -112,7 +119,7 @@ async function geminiVerdict(text) {
   // All combos 404'd — ask the API which models this key/project can use.
   const listed = await listModels(key)
   console.error('SachAI Gemini models list:', listed.status, listed.models.slice(0, 10))
-  return { verdict: null, status: 'http-404', attempts, models: listed.models, modelsStatus: listed.status }
+  return { verdict: null, status: 'http-404', attempts, error: lastError, models: listed.models, modelsStatus: listed.status }
 }
 
 async function tavilySearch(text) {
@@ -162,5 +169,6 @@ export async function handler(event) {
   result.ai = { gemini: g.status, tavily: webSources.length > 0 ? 'ok' : (process.env.TAVILY_API_KEY ? 'no-results' : 'no-key') }
   if (g.models) { result.ai.models = g.models.slice(0, 15); result.ai.modelsStatus = g.modelsStatus }
   if (g.attempts) result.ai.attempts = g.attempts
+  if (g.error) result.ai.error = String(g.error).slice(0, 300)
   return { statusCode: 200, headers, body: JSON.stringify(result) }
 }
