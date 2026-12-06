@@ -119,11 +119,19 @@ export function submitPayment({ plan, method, senderNumber, txnId, receiptDataUr
   return rec
 }
 export function setPaymentStatus(id, status) {
+  // SECURITY (Dec 2026, server-side admin): approving a payment locally
+  // must NEVER activate Pro. Pro activates ONLY after the server verifies
+  // an approval code (verify-approval.js) — see adminApi.verifyApprovalCode
+  // + PaymentsPage. This function now only updates the local status label.
   const p = getPayments().map((x) => (x.id === id ? { ...x, status } : x))
   write(K.payments, p)
-  const rec = p.find((x) => x.id === id)
-  if (rec && status === 'approved') setSubscription(rec.plan, 1)
   return p
+}
+// Activate a plan ONLY after the server verified an approval code.
+// Callers: PaymentsPage, after adminApi.verifyApprovalCode() returns ok.
+export function activateSubscriptionFromServer(plan) {
+  if (plan !== 'pro' && plan !== 'business') return null
+  return setSubscription(plan, 1)
 }
 export function getRevenue() {
   const prices = { pro: 999, business: 2999 }
@@ -149,14 +157,17 @@ export function getAlerts() {
 export function saveAlerts(alerts) { write(K.alerts, alerts) }
 
 // --- admin ---
-// SECURITY (Dec 2026 audit): localStorage-only admin login is DISABLED.
-// The old code compared the passcode in the browser against
-// `VITE_ADMIN_PASSCODE || <old public default>` — any VITE_ variable is embedded in
-// the public JS bundle, so the passcode was public, and anyone who knew it
-// could approve their own JazzCash payment and grant themselves Pro for free.
-// There is NO safe client-side passcode. Admin approval must move to a
-// server-side Netlify Function + real auth (Supabase Auth) before this panel
-// is re-enabled. Until then adminLogin() always refuses, on purpose.
+// SECURITY (Dec 2026 audit + server-side admin): localStorage-only admin
+// login is DISABLED, permanently. The old code compared the passcode in the
+// browser — any VITE_ variable is embedded in the public JS bundle, so the
+// passcode was public, and anyone who knew it could approve their own
+// JazzCash payment and grant themselves Pro for free. There is NO safe
+// client-side passcode. Admin now lives server-side only:
+//  netlify/functions/admin-login.js (checks SACH_AI_ADMIN_TOKEN, server env)
+//  netlify/functions/admin-approve.js (mints a signed approval code)
+//  netlify/functions/verify-approval.js (customer activates Pro with the code)
+//  src/lib/adminApi.js (frontend client) — see docs/ADMIN_SETUP.md.
+// Until then adminLogin() always refuses, on purpose.
 export function isAdmin() { return false }
 export function adminLogin(_passcode) {
   return { ok: false, error: 'Admin login band hai — server-side admin abhi set nahi hai. Pehle Supabase Auth + Netlify Function se admin approval lagao.' }

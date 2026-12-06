@@ -13,10 +13,13 @@ official sources, and a WhatsApp share button.
   (`src/lib/knownFacts.js`, 14 facts with official sources: BISP, SBP, PTA, NADRA, FBR, FIA, WHO…).
 - OCR screenshot reading in the browser (tesseract.js, English + Urdu).
 - Free tier: 3 checks/day (localStorage), history, dashboard, pricing.
-- Manual JazzCash / EasyPaisa payments with receipt upload + admin approval.
-  ⚠️ SECURITY: admin approval is currently localStorage-only and NOT
-  production-safe — the admin panel is disabled until approval moves to a
-  server-side Netlify Function + Supabase Auth (see "Honest limitations").
+- Manual JazzCash / EasyPaisa payments with receipt upload + **server-side
+  admin approval** (Dec 2026): the admin logs in with a server-only token
+  (`SACH_AI_ADMIN_TOKEN`, Netlify env var), approves by TxnId, and the server
+  mints a signed approval code that the customer pastes on the Payments page
+  to activate Pro. No client-side passcode exists anywhere. Full setup:
+  `docs/ADMIN_SETUP.md`. Supabase (optional Stage 2) adds a persistent
+  payments record — schema in `supabase/schema.sql`.
 - English / Urdu toggle with full RTL.
 - Local email auth (demo-grade hash, localStorage). Google sign-in is honestly labelled
   as needing Supabase config — it is NOT faked.
@@ -29,8 +32,10 @@ official sources, and a WhatsApp share button.
 | `TAVILY_API_KEY` | Live web search sources added to the report. |
 | `OPENAI_API_KEY` | Reserved for a future OpenAI path (not wired yet — Gemini is the active LLM). |
 | `SUPABASE_URL` / `SUPABASE_ANON_KEY` + `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` | Cloud auth + history (code path is a status flag today; localStorage fallback remains the working store). |
+| `SUPABASE_SERVICE_ROLE_KEY` | ⚠️ SERVER-ONLY. Lets the admin Functions record approvals in Supabase. Never a `VITE_` var, never in code. |
+| `SACH_AI_ADMIN_TOKEN` | ⚠️ SERVER-ONLY. The admin login token — set in Netlify env vars, 32+ random chars. The Functions check it with a timing-safe compare and sign 12h admin sessions + approval codes with it. |
+| `ADMIN_EMAIL` | (Optional, Supabase path) The one email allowed to log in as admin via Supabase Auth. Checked server-side only. |
 | `STRIPE_SECRET_KEY` / `STRIPE_PUBLISHABLE_KEY` / `VITE_STRIPE_PUBLISHABLE_KEY` | Real card checkout via the `create-checkout` Netlify function. Without it the function returns a clear 503 and the UI shows the JazzCash/EasyPaisa fallback. |
-| `ADMIN_PASSCODE` | ⚠️ DO NOT USE in the browser. There is no safe client-side admin passcode — any `VITE_` variable ships in the public JS bundle. Admin approval must be server-side (Netlify Function + Supabase Auth). The admin panel is disabled until then. |
 | `JAZZCASH_NUMBER` / `EASYPAISA_NUMBER` (+ `VITE_` versions) | Numbers shown on the Payments page. Blank = "not configured yet". |
 
 ## Run locally
@@ -57,11 +62,17 @@ For Netlify Functions locally: `npx netlify dev` (requires Netlify CLI).
 
 - The heuristic engine is pattern + fact matching, not a human fact-checker. A score of
   80+ means "matched credible sources, no scam signals found" — not a guarantee.
-- Admin data, users, payments and alerts live in the browser's localStorage in this
-  version, so admin approval only affects the device it was done on. Real multi-device
-  admin needs Supabase + Stripe webhooks (the function and store are structured for that).
-  Until server-side admin exists, the admin panel is DISABLED — do not re-enable it
-  with a client-side passcode.
+- Admin approval is server-side (Dec 2026), but the *payment record* is still
+  localStorage on each device until Supabase is connected: the approval code is
+  what crosses devices (via WhatsApp), and it is bound to one TxnId + one sender
+  number and expires in 30 days. Without Supabase the code is not single-use in
+  a database. With Supabase (`supabase/schema.sql` + service-role key) approvals
+  are also recorded persistently and pending payments list in the AdminPanel.
+- Receipt images still live in the customer's localStorage (and are shown to the
+  admin only on that same device); until Supabase Storage is added, the admin
+  checks receipts via the customer's WhatsApp screenshot.
+- Admin data, users, payments and alerts otherwise live in the browser's
+  localStorage in this version. Never re-enable admin with a client-side passcode.
 - Google sign-in, Supabase cloud sync and Stripe are wired behind env vars and clearly
   labelled in the UI when unconfigured — nothing is faked as live.
 - OCR needs a reasonably clear screenshot; handwriting and very low-resolution images fail gracefully.
@@ -76,4 +87,9 @@ src/lib/i18n.js          English + Urdu strings
 src/components/         Checker, Report, Pricing, Alerts, AuthModal, Dashboard, AdminPanel, PaymentsPage
 netlify/functions/       verify.js (engine + Gemini + Tavily + URL fetch + rate limit)
                          create-checkout.js (Stripe Checkout sessions)
+                         admin-login.js / admin-approve.js / verify-approval.js / admin-payments.js
+                           (server-side admin: token login, signed approval codes, pending list)
+                         lib/admin-auth.js (shared: HMAC session + approval-code signing, CORS, Supabase REST)
+supabase/schema.sql      payments + subscriptions tables + RLS (optional Stage 2)
+docs/ADMIN_SETUP.md      step-by-step admin setup for Sherdil (Netlify token + Supabase)
 ```

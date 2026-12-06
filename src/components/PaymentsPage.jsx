@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { submitPayment, integrationStatus, getPayments, getSubscription } from '../lib/store.js'
+import { submitPayment, integrationStatus, getPayments, getSubscription, activateSubscriptionFromServer } from '../lib/store.js'
+import { verifyApprovalCode } from '../lib/adminApi.js'
 import { t } from '../lib/i18n.js'
 
 export const PLANS = [
@@ -21,6 +22,10 @@ export default function PaymentsPage({ lang }) {
   const [receipt, setReceipt] = useState('')
   const [msg, setMsg] = useState('')
   const [copied, setCopied] = useState(false)
+  // Approval code — Sherdil WhatsApp par bhejta hai, server verify karta hai
+  const [code, setCode] = useState('')
+  const [codeMsg, setCodeMsg] = useState('')
+  const [codeBusy, setCodeBusy] = useState(false)
   const [payments, setPayments] = useState(getPayments())
 
   const selected = PLANS.find((p) => p.id === plan) || PLANS[0]
@@ -128,6 +133,31 @@ export default function PaymentsPage({ lang }) {
         <button className="w-full bg-forest hover:bg-forest-light text-white font-extrabold text-lg py-4 rounded-2xl shadow-lg">{t(lang, 'submitPayment')}</button>
       </form>
       {msg && <p className="mt-3 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm font-medium">{msg}</p>}
+
+      <div className="mt-6 bg-forest-soft border border-forest/20 rounded-2xl p-4">
+        <p className="font-bold text-forest">Approval Code hai? (Sherdil ne WhatsApp par bheja ho)</p>
+        <p className="mt-1 text-sm text-slate-600">Payment approve hone par Sherdil tumhein ek code bhejega. Wo code yahan daalo — server check karega, phir Pro on ho jayega.</p>
+        <form className="mt-3 flex flex-col sm:flex-row gap-2" onSubmit={async (e) => {
+          e.preventDefault()
+          if (!code.trim()) { setCodeMsg('Code likho.'); return }
+          setCodeBusy(true); setCodeMsg('')
+          try {
+            const v = await verifyApprovalCode(code.trim(), { txnId: txn.trim(), senderNumber: sender.trim() })
+            activateSubscriptionFromServer(v.plan)
+            setCodeMsg(`Pro on ho gaya ✅ (${v.plan}) — 1 month ke liye.`)
+            setCode('')
+          } catch (e2) {
+            setCodeMsg(e2.message || 'Code verify nahi hua.')
+          } finally { setCodeBusy(false) }
+        }}>
+          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="SA1.… code yahan paste karo"
+            className="flex-1 border-2 border-slate-200 focus:border-forest rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-forest/30 font-mono text-sm" />
+          <button disabled={codeBusy} className="bg-forest hover:bg-forest-light text-white font-bold px-5 py-3 rounded-xl disabled:opacity-50">
+            {codeBusy ? 'Check ho raha hai…' : 'Pro On Karo'}
+          </button>
+        </form>
+        {codeMsg && <p className="mt-2 text-sm font-medium text-slate-700">{codeMsg}</p>}
+      </div>
 
       <div className="mt-8">
         <div className="flex items-center justify-between">
