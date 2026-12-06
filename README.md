@@ -13,8 +13,10 @@ official sources, and a WhatsApp share button.
   (`src/lib/knownFacts.js`, 14 facts with official sources: BISP, SBP, PTA, NADRA, FBR, FIA, WHO…).
 - OCR screenshot reading in the browser (tesseract.js, English + Urdu).
 - Free tier: 3 checks/day (localStorage), history, dashboard, pricing.
-- Manual JazzCash / EasyPaisa payments with receipt upload + admin approval (admin panel,
-  demo passcode `admin123` — change `ADMIN_PASSCODE` in production).
+- Manual JazzCash / EasyPaisa payments with receipt upload + admin approval.
+  ⚠️ SECURITY: admin approval is currently localStorage-only and NOT
+  production-safe — the admin panel is disabled until approval moves to a
+  server-side Netlify Function + Supabase Auth (see "Honest limitations").
 - English / Urdu toggle with full RTL.
 - Local email auth (demo-grade hash, localStorage). Google sign-in is honestly labelled
   as needing Supabase config — it is NOT faked.
@@ -28,7 +30,7 @@ official sources, and a WhatsApp share button.
 | `OPENAI_API_KEY` | Reserved for a future OpenAI path (not wired yet — Gemini is the active LLM). |
 | `SUPABASE_URL` / `SUPABASE_ANON_KEY` + `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` | Cloud auth + history (code path is a status flag today; localStorage fallback remains the working store). |
 | `STRIPE_SECRET_KEY` / `STRIPE_PUBLISHABLE_KEY` / `VITE_STRIPE_PUBLISHABLE_KEY` | Real card checkout via the `create-checkout` Netlify function. Without it the function returns a clear 503 and the UI shows the JazzCash/EasyPaisa fallback. |
-| `ADMIN_PASSCODE` | Admin panel passcode (default `admin123`). |
+| `ADMIN_PASSCODE` | ⚠️ DO NOT USE in the browser. There is no safe client-side admin passcode — any `VITE_` variable ships in the public JS bundle. Admin approval must be server-side (Netlify Function + Supabase Auth). The admin panel is disabled until then. |
 | `JAZZCASH_NUMBER` / `EASYPAISA_NUMBER` (+ `VITE_` versions) | Numbers shown on the Payments page. Blank = "not configured yet". |
 
 ## Run locally
@@ -58,6 +60,8 @@ For Netlify Functions locally: `npx netlify dev` (requires Netlify CLI).
 - Admin data, users, payments and alerts live in the browser's localStorage in this
   version, so admin approval only affects the device it was done on. Real multi-device
   admin needs Supabase + Stripe webhooks (the function and store are structured for that).
+  Until server-side admin exists, the admin panel is DISABLED — do not re-enable it
+  with a client-side passcode.
 - Google sign-in, Supabase cloud sync and Stripe are wired behind env vars and clearly
   labelled in the UI when unconfigured — nothing is faked as live.
 - OCR needs a reasonably clear screenshot; handwriting and very low-resolution images fail gracefully.

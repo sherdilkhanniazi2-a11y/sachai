@@ -8,8 +8,14 @@ const PRICES = {
   business: { pkr: 2999, usd: 14.99, name: 'SachAI Business — Monthly' }
 }
 
+// SECURITY (Dec 2026 audit): CORS locked to the live site only, and
+// success/cancel URLs are hardcoded to that origin. The old code built them
+// from the request's `origin` header, so an attacker could redirect a payer
+// to a fake success page after checkout.
+const ALLOWED_ORIGIN = 'https://sachai-75bh.netlify.app'
+
 export async function handler(event) {
-  const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+  const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': ALLOWED_ORIGIN, Vary: 'Origin' }
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers, body: '' }
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, headers, body: JSON.stringify({ error: 'POST only' }) }
@@ -25,7 +31,7 @@ export async function handler(event) {
   const price = PRICES[plan]
   const amount = currency === 'pkr' ? price.pkr * 100 : Math.round(price.usd * 100)
 
-  const origin = event.headers.origin || event.headers.referer || 'https://sachai.netlify.app'
+  const origin = ALLOWED_ORIGIN
   const params = new URLSearchParams({
     'payment_method_types[0]': 'card',
     mode: 'payment',

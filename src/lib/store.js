@@ -107,6 +107,12 @@ export function setSubscription(plan, months = 1) {
 export function getPayments() { return read(K.payments, []) }
 export function submitPayment({ plan, method, senderNumber, txnId, receiptDataUrl }) {
   const p = getPayments()
+  // Reject an exact duplicate transaction ID (same sender + same TxnId) so one
+  // receipt cannot be re-submitted to get Pro twice. Returns { error } on dup.
+  const cleanTxn = String(txnId || '').trim()
+  if (cleanTxn && p.some((x) => String(x.txnId || '').trim() === cleanTxn && String(x.senderNumber || '').trim() === String(senderNumber || '').trim())) {
+    return { error: 'Ye transaction ID pehle se submit ho chuki hai.' }
+  }
   const rec = { id: 'p_' + Date.now(), plan, method, senderNumber, txnId, receiptDataUrl: receiptDataUrl || null, status: 'pending', createdAt: new Date().toISOString() }
   p.unshift(rec)
   write(K.payments, p)
@@ -143,11 +149,17 @@ export function getAlerts() {
 export function saveAlerts(alerts) { write(K.alerts, alerts) }
 
 // --- admin ---
-export function isAdmin() { return read(K.admin, false) === true }
-export function adminLogin(passcode) {
-  const expected = (import.meta.env.VITE_ADMIN_PASSCODE || 'admin123')
-  if (passcode === expected) { write(K.admin, true); return { ok: true } }
-  return { ok: false, error: 'Wrong passcode.' }
+// SECURITY (Dec 2026 audit): localStorage-only admin login is DISABLED.
+// The old code compared the passcode in the browser against
+// `VITE_ADMIN_PASSCODE || <old public default>` — any VITE_ variable is embedded in
+// the public JS bundle, so the passcode was public, and anyone who knew it
+// could approve their own JazzCash payment and grant themselves Pro for free.
+// There is NO safe client-side passcode. Admin approval must move to a
+// server-side Netlify Function + real auth (Supabase Auth) before this panel
+// is re-enabled. Until then adminLogin() always refuses, on purpose.
+export function isAdmin() { return false }
+export function adminLogin(_passcode) {
+  return { ok: false, error: 'Admin login band hai — server-side admin abhi set nahi hai. Pehle Supabase Auth + Netlify Function se admin approval lagao.' }
 }
 export function adminLogout() { localStorage.removeItem(K.admin) }
 

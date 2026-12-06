@@ -11,6 +11,17 @@
   to = "/.netlify/functions/:splat"
   status = 200
 
+# SECURITY (Dec 2026 audit, LOW-4): clickjacking / MIME-sniffing defence.
+# CSP is deliberately narrow: the app is a self-contained React SPA; no
+# third-party scripts are loaded. frame-ancestors 'none' blocks iframe embeds.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://sachai-75bh.netlify.app https://cdn.jsdelivr.net; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

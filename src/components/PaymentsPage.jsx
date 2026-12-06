@@ -38,16 +38,37 @@ export default function PaymentsPage({ lang }) {
 
   function handleReceipt(file) {
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => setReceipt(String(reader.result))
-    reader.readAsDataURL(file)
+    // Receipt guard (Dec 2026 audit): 2 MB max, and check the file's real
+    // bytes (magic bytes) — the old code only relied on accept="image/*",
+    // which any browser can bypass, and had no size limit at all.
+    const MAX_RECEIPT_BYTES = 2 * 1024 * 1024
+    if (file.size > MAX_RECEIPT_BYTES) {
+      setMsg('Receipt 2 MB se bari hai — chhoti image upload karo.')
+      return
+    }
+    file.arrayBuffer().then((buf) => {
+      const b = new Uint8Array(buf)
+      const isJpeg = b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
+      const isPng = b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
+      const isGif = b.length >= 6 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46
+      const isWebp = b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50
+      if (!isJpeg && !isPng && !isGif && !isWebp) {
+        setMsg('Ye asli image nahi lagti — sirf JPG, PNG, GIF ya WebP receipt upload karo.')
+        return
+      }
+      setMsg('')
+      const reader = new FileReader()
+      reader.onload = () => setReceipt(String(reader.result))
+      reader.readAsDataURL(file)
+    }).catch(() => setMsg('Receipt parhi nahi ja saki — dobara try karo.'))
   }
 
   function submitManual(e) {
     e.preventDefault()
     if (!sender.trim()) { setMsg('Apna mobile number likho jis se payment bheji hai.'); return }
     if (!receipt) { setMsg('Receipt ki screenshot upload karo.'); return }
-    submitPayment({ plan, method: 'JazzCash', senderNumber: sender.trim(), txnId: txn.trim(), receiptDataUrl: receipt })
+    const result = submitPayment({ plan, method: 'JazzCash', senderNumber: sender.trim(), txnId: txn.trim(), receiptDataUrl: receipt })
+    if (result && result.error) { setMsg(result.error); return }
     setPayments(getPayments())
     setMsg('')
     setSender(''); setTxn(''); setReceipt('')

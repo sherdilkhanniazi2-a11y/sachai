@@ -7,6 +7,12 @@
 // It NEVER claims an LLM ran when none did (method label is honest).
 
 import { verifyContent, sanitizeInput, extractUrls } from '../../src/lib/engine.js'
+import dns from 'node:dns'
+
+// SECURITY (Dec 2026 audit): CORS is locked to the live site only. The old
+// `Access-Control-Allow-Origin: *` let any other website call /api/verify
+// from its visitors' browsers and burn the Gemini/Tavily quota.
+const ALLOWED_ORIGIN = 'https://sachai-75bh.netlify.app'
 
 const RATE = new Map() // ip -> { count, resetAt }
 const RATE_LIMIT = 20 // requests per minute per IP
@@ -23,11 +29,68 @@ function rateLimited(ip) {
   return rec.count > RATE_LIMIT
 }
 
+// Best-effort daily cap (MEDIUM-1, partial fix): Netlify Functions are
+// stateless, so this Map resets on cold start and can be bypassed by
+// rotating IPs. It still stops casual quota abuse. A real daily quota needs
+// persistent storage (e.g. Supabase) + login/CAPTCHA — see README.
+const DAILY = new Map() // ip -> { date, count }
+const DAILY_LIMIT = 100 // checks per IP per day
+
+function dailyLimited(ip) {
+  const today = new Date().toISOString().slice(0, 10)
+  const rec = DAILY.get(ip)
+  if (!rec || rec.date !== today) {
+    DAILY.set(ip, { date: today, count: 1 })
+    return false
+  }
+  rec.count++
+  return rec.count > DAILY_LIMIT
+}
+
+function isPrivateIp(ip) {
+  if (!ip) return true
+  if (ip.includes(':')) {
+    // IPv6: loopback, link-local, unique-local, unspecified
+    const l = ip.toLowerCase()
+    return l === '::1' || l === '::' || l.startsWith('fe8') || l.startsWith('fe9') || l.startsWith('fea') || l.startsWith('feb') || l.startsWith('fc') || l.startsWith('fd')
+  }
+  const p = ip.split('.').map(Number)
+  if (p.length !== 4 || p.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true
+  const [a, b] = p
+  return (
+    a === 10 || // 10.0.0.0/8
+    a === 127 || // 127.0.0.0/8 loopback
+    a === 0 || // 0.0.0.0/8
+    (a === 169 && b === 254) || // 169.254.0.0/16 link-local incl. cloud metadata
+    (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12
+    (a === 192 && b === 168) || // 192.168.0.0/16
+    (a === 100 && b >= 64 && b <= 127) || // 100.64.0.0/10 CGNAT
+    (a === 192 && b === 0) || // 192.0.0.0/24
+    a >= 224 // multicast + 255.255.255.255
+  )
+}
+
+// SSRF guard (MEDIUM-3): resolve the host and refuse private/reserved IPs
+// (localhost, internal networks, cloud metadata 169.254.169.254) before any
+// fetch. Fails closed: if DNS fails, the URL is not fetched.
+async function assertPublicUrl(rawUrl) {
+  let u
+  try { u = new URL(rawUrl) } catch { throw new Error('bad url') }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('only http/https allowed')
+  const host = u.hostname.toLowerCase()
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '[::1]') throw new Error('private host blocked')
+  let addrs
+  try { addrs = await dns.promises.lookup(host, { all: true }) } catch { throw new Error('dns failed') }
+  if (!addrs || addrs.length === 0 || addrs.some((a) => isPrivateIp(a.address))) throw new Error('private ip blocked')
+  return u.toString()
+}
+
 async function fetchUrlInfo(rawUrl) {
   try {
     let current = rawUrl
     let status = null
     for (let i = 0; i < 5; i++) {
+      current = await assertPublicUrl(current)
       const res = await fetch(current, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(8000) })
       status = res.status
       const loc = res.headers.get('location')
@@ -38,8 +101,8 @@ async function fetchUrlInfo(rawUrl) {
       break
     }
     return { finalUrl: current, status }
-  } catch {
-    return { finalUrl: null, status: null, error: 'fetch failed' }
+  } catch (e) {
+    return { finalUrl: null, status: null, error: String(e && e.message ? e.message : 'fetch failed').slice(0, 80) }
   }
 }
 
@@ -169,7 +232,7 @@ async function tavilySearch(text) {
 }
 
 export async function handler(event) {
-  const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+  const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': ALLOWED_ORIGIN, Vary: 'Origin' }
   if (event.httpMethod === 'OPTIONS') return { statusCode: 204, headers, body: '' }
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, headers, body: JSON.stringify({ error: 'POST only' }) }
@@ -177,6 +240,9 @@ export async function handler(event) {
   const ip = (event.headers['x-forwarded-for'] || event.headers['client-ip'] || 'unknown').split(',')[0].trim()
   if (rateLimited(ip)) {
     return { statusCode: 429, headers, body: JSON.stringify({ error: 'Too many requests — please wait a minute and try again.' }) }
+  }
+  if (dailyLimited(ip)) {
+    return { statusCode: 429, headers, body: JSON.stringify({ error: 'Daily check limit reached for this network — please try again tomorrow or upgrade to Pro.' }) }
   }
 
   let body = {}
